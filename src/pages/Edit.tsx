@@ -4,6 +4,8 @@ import AdvancedTimeline from '../components/AdvancedTimeline'
 import CropOverlay from '../components/CropOverlay'
 import { useKeyframes } from '../hooks/useKeyframes'
 import { useTaskStore } from '../stores/taskStore'
+import { useSettingsStore } from '../stores/settingsStore'
+import { useTranslation } from '../hooks/useTranslation'
 import { toast } from '../stores/toastStore'
 import { Scissors, Play, Plus, ArrowUpDown, Grid3x3, Crop } from 'lucide-react'
 import { MediaInfo } from '../types/electron.d'
@@ -11,6 +13,8 @@ import { MediaInfo } from '../types/electron.d'
 type EditMode = 'trim' | 'merge' | 'batch' | 'crop'
 
 export default function Edit() {
+  const t = useTranslation()
+  const { settings } = useSettingsStore()
   const [mode, setMode] = useState<EditMode>('trim')
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [mediaInfo, setMediaInfo] = useState<MediaInfo | null>(null)
@@ -152,8 +156,8 @@ export default function Edit() {
         const MIN_DIMENSION = 10
         if (cropRect.width < MIN_DIMENSION || cropRect.height < MIN_DIMENSION) {
           toast.warning(
-            '裁剪区域太小',
-            `裁剪区域的宽度和高度必须至少为 ${MIN_DIMENSION} 像素`
+            settings.language === 'en' ? 'Crop area too small' : '裁剪区域太小',
+            settings.language === 'en' ? `Crop area width and height must be at least ${MIN_DIMENSION} pixels` : `裁剪区域的宽度和高度必须至少为 ${MIN_DIMENSION} 像素`
           )
           setIsProcessing(false)
           return
@@ -278,8 +282,8 @@ export default function Edit() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-text mb-2">视频剪辑</h2>
-        <p className="text-text-muted">裁剪视频片段或合并多个视频</p>
+        <h2 className="text-2xl font-bold text-text mb-2">{t.edit.title}</h2>
+        <p className="text-text-muted">{t.edit.description}</p>
       </div>
 
       <div className="grid grid-cols-4 gap-2">
@@ -295,7 +299,7 @@ export default function Edit() {
           }`}
         >
           <Scissors size={18} className="inline mr-2" />
-          裁剪片段
+          {t.edit.trimClip}
         </button>
         <button
           onClick={() => {
@@ -309,7 +313,7 @@ export default function Edit() {
           }`}
         >
           <Crop size={18} className="inline mr-2" />
-          画面裁剪
+          {t.edit.cropVideo}
         </button>
         <button
           onClick={() => {
@@ -323,7 +327,7 @@ export default function Edit() {
           }`}
         >
           <Grid3x3 size={18} className="inline mr-2" />
-          自动分段
+          {t.edit.autoSegment}
         </button>
         <button
           onClick={() => {
@@ -337,7 +341,7 @@ export default function Edit() {
           }`}
         >
           <Plus size={18} className="inline mr-2" />
-          合并视频
+          {t.edit.mergeVideos}
         </button>
       </div>
 
@@ -352,8 +356,8 @@ export default function Edit() {
       {mode === 'merge' && selectedFiles.length > 1 && (
         <div className="bg-card rounded-xl p-4">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-text font-semibold">合并顺序</h3>
-            <span className="text-text-muted text-sm">拖拽调整顺序</span>
+            <h3 className="text-text font-semibold">{t.edit.mergeOrder}</h3>
+            <span className="text-text-muted text-sm">{t.edit.dragToReorder}</span>
           </div>
           <div className="space-y-2">
             {selectedFiles.map((file, index) => (
@@ -388,20 +392,20 @@ export default function Edit() {
 
       {mode === 'batch' && selectedFiles.length === 1 && mediaInfo && (
         <div className="bg-card rounded-xl p-6 space-y-4">
-          <h3 className="text-text font-semibold">分段设置</h3>
+          <h3 className="text-text font-semibold">{t.edit.segmentSettings}</h3>
 
           <div className="text-text-muted text-sm mb-2">
-            视频时长: {formatTime(mediaInfo.duration)}
+            {t.edit.videoDuration}: {formatTime(mediaInfo.duration)}
             {mediaInfo.width && mediaInfo.height && (
               <span className="ml-4">
-                分辨率: {mediaInfo.width}x{mediaInfo.height}
+                {t.edit.resolution}: {mediaInfo.width}x{mediaInfo.height}
               </span>
             )}
           </div>
 
           <div>
             <label className="block text-text-muted text-sm mb-2">
-              分段间隔（秒）: {batchInterval}秒
+              {t.edit.segmentInterval}: {batchInterval}{settings.language === 'en' ? 's' : '秒'}
             </label>
             <input
               type="range"
@@ -413,15 +417,15 @@ export default function Edit() {
               className="w-full"
             />
             <div className="flex justify-between text-xs text-text-muted mt-1">
-              <span>10秒</span>
-              <span>10分钟</span>
+              <span>{settings.language === 'en' ? '10s' : '10秒'}</span>
+              <span>{settings.language === 'en' ? '10 min' : '10分钟'}</span>
             </div>
           </div>
 
           <div className="bg-sidebar rounded-lg p-3">
             <div className="text-text-muted text-sm">
-              <p>将生成约 <span className="text-primary font-semibold">{Math.ceil(mediaInfo.duration / batchInterval)}</span> 个片段</p>
-              <p className="mt-1">每个片段时长约 {formatTime(batchInterval)}</p>
+              <p>{settings.language === 'en' ? 'Will generate about ' : '将生成约 '}<span className="text-primary font-semibold">{Math.ceil(mediaInfo.duration / batchInterval)}</span>{settings.language === 'en' ? ' segments' : ' 个片段'}</p>
+              <p className="mt-1">{settings.language === 'en' ? 'Each segment duration about' : '每个片段时长约'} {formatTime(batchInterval)}</p>
             </div>
           </div>
         </div>
@@ -430,7 +434,7 @@ export default function Edit() {
       {mode === 'trim' && selectedFiles.length === 1 && mediaInfo && (
         <div className="bg-card rounded-xl p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-text font-semibold">时间范围</h3>
+            <h3 className="text-text font-semibold">{t.edit.timeRange}</h3>
             <label className="flex items-center space-x-2 text-text-muted text-sm cursor-pointer">
               <input
                 type="checkbox"
@@ -438,21 +442,21 @@ export default function Edit() {
                 onChange={(e) => setEnableSnap(e.target.checked)}
                 className="rounded"
               />
-              <span>吸附到 I 帧</span>
+              <span>{t.edit.snapToKeyframes}</span>
             </label>
           </div>
 
           <div className="text-text-muted text-sm mb-2">
-            视频时长: {formatTime(mediaInfo.duration)}
+            {t.edit.videoDuration}: {formatTime(mediaInfo.duration)}
             {mediaInfo.width && mediaInfo.height && (
               <span className="ml-4">
-                分辨率: {mediaInfo.width}x{mediaInfo.height}
+                {t.edit.resolution}: {mediaInfo.width}x{mediaInfo.height}
               </span>
             )}
           </div>
 
           {keyframesLoading && (
-            <div className="text-text-muted text-sm">加载关键帧中...</div>
+            <div className="text-text-muted text-sm">{t.edit.loadingKeyframes}</div>
           )}
 
           <AdvancedTimeline
@@ -471,15 +475,15 @@ export default function Edit() {
 
       {mode === 'crop' && selectedFiles.length === 1 && mediaInfo && (
         <div className="bg-card rounded-xl p-6 space-y-4">
-          <h3 className="text-text font-semibold">画面裁剪</h3>
+          <h3 className="text-text font-semibold">{t.edit.videoCrop}</h3>
 
           <div className="text-text-muted text-sm mb-2">
-            分辨率: {mediaInfo.width}x{mediaInfo.height}
+            {t.edit.resolution}: {mediaInfo.width}x{mediaInfo.height}
           </div>
 
           {/* Aspect Ratio Controls */}
           <div>
-            <label className="block text-text-muted text-sm mb-2">宽高比</label>
+            <label className="block text-text-muted text-sm mb-2">{t.edit.aspectRatio}</label>
             <div className="flex gap-2">
               {(['16:9', '4:3', '1:1', '9:16', 'free'] as const).map((ratio) => (
                 <button
@@ -491,7 +495,7 @@ export default function Edit() {
                       : 'bg-sidebar text-text-muted hover:text-text'
                   }`}
                 >
-                  {ratio === 'free' ? '自由' : ratio}
+                  {ratio === 'free' ? (settings.language === 'en' ? 'Free' : '自由') : ratio}
                 </button>
               ))}
             </div>
@@ -522,8 +526,8 @@ export default function Edit() {
           {/* Crop Info */}
           <div className="bg-sidebar rounded-lg p-3">
             <div className="text-text-muted text-sm">
-              <p>裁剪区域: {cropRect.width}x{cropRect.height}</p>
-              <p className="mt-1">位置: ({cropRect.x}, {cropRect.y})</p>
+              <p>{t.edit.cropArea}: {cropRect.width}x{cropRect.height}</p>
+              <p className="mt-1">{t.edit.position}: ({cropRect.x}, {cropRect.y})</p>
             </div>
           </div>
         </div>
@@ -538,14 +542,14 @@ export default function Edit() {
           <Play size={20} />
           <span>
             {isProcessing
-              ? '处理中...'
+              ? t.common.processing
               : mode === 'trim'
-              ? '开始裁剪'
+              ? t.edit.startTrim
               : mode === 'crop'
-              ? '开始画面裁剪'
+              ? t.edit.startCrop
               : mode === 'batch'
-              ? '开始分段'
-              : '开始合并'}
+              ? t.edit.startSegment
+              : t.edit.startMerge}
           </span>
         </button>
       )}

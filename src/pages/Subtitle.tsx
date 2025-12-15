@@ -1,15 +1,25 @@
 import { useState } from 'react'
 import FileDropZone from '../components/FileDropZone'
 import { useTaskStore } from '../stores/taskStore'
+import { useSettingsStore } from '../stores/settingsStore'
+import { useTranslation } from '../hooks/useTranslation'
 import { FileText, Settings, Play, Type, Palette } from 'lucide-react'
 
 type SubtitleMode = 'extract' | 'embed' | 'burn'
 
 const subtitleFormats = ['srt', 'ass', 'vtt', 'sub']
 const fontSizes = ['16', '18', '20', '22', '24', '26', '28', '32', '36', '40']
-const positions = ['top', 'middle', 'bottom']
 
 export default function Subtitle() {
+  const t = useTranslation()
+  const { settings } = useSettingsStore()
+
+  const positions: { value: string; label: string }[] = [
+    { value: 'top', label: t.subtitle.top },
+    { value: 'middle', label: t.subtitle.middle },
+    { value: 'bottom', label: t.subtitle.bottom },
+  ]
+
   const [mode, setMode] = useState<SubtitleMode>('extract')
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [subtitleFile, setSubtitleFile] = useState<string>('')
@@ -139,8 +149,8 @@ export default function Subtitle() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-text mb-2">字幕处理</h2>
-        <p className="text-text-muted">提取、嵌入或烧录字幕到视频中</p>
+        <h2 className="text-2xl font-bold text-text mb-2">{t.subtitle.title}</h2>
+        <p className="text-text-muted">{t.subtitle.description}</p>
       </div>
 
       {/* Mode Selector */}
@@ -158,7 +168,7 @@ export default function Subtitle() {
           }`}
         >
           <FileText size={18} className="inline mr-2" />
-          提取字幕
+          {t.subtitle.extractSubtitle}
         </button>
         <button
           onClick={() => {
@@ -173,7 +183,7 @@ export default function Subtitle() {
           }`}
         >
           <Settings size={18} className="inline mr-2" />
-          嵌入字幕
+          {t.subtitle.embedSubtitle}
         </button>
         <button
           onClick={() => {
@@ -188,7 +198,7 @@ export default function Subtitle() {
           }`}
         >
           <Type size={18} className="inline mr-2" />
-          烧录字幕
+          {t.subtitle.burnSubtitle}
         </button>
       </div>
 
@@ -203,21 +213,21 @@ export default function Subtitle() {
       {(mode === 'embed' || mode === 'burn') && selectedFiles.length > 0 && (
         <div className="bg-card rounded-xl p-4">
           <label className="block text-text-muted text-sm mb-2">
-            选择字幕文件
+            {t.subtitle.selectSubtitle}
           </label>
           <div className="flex space-x-2">
             <input
               type="text"
               value={subtitleFile ? subtitleFile.split('/').pop() : ''}
               readOnly
-              placeholder="未选择字幕文件"
+              placeholder={t.subtitle.notSelected}
               className="flex-1 bg-sidebar border border-sidebar rounded-lg px-4 py-2 text-text"
             />
             <button
               onClick={handleSelectSubtitleFile}
               className="px-4 py-2 bg-sidebar hover:bg-primary/20 rounded-lg text-text transition-colors"
             >
-              选择
+              {t.subtitle.select}
             </button>
           </div>
         </div>
@@ -228,12 +238,12 @@ export default function Subtitle() {
           <div className="bg-card rounded-xl p-6 space-y-6">
             <div className="flex items-center space-x-2 text-text">
               <Settings size={20} />
-              <h3 className="font-semibold">输出设置</h3>
+              <h3 className="font-semibold">{t.subtitle.outputSettings}</h3>
             </div>
 
             {mode === 'extract' && (
               <div>
-                <label className="block text-text-muted text-sm mb-2">输出格式</label>
+                <label className="block text-text-muted text-sm mb-2">{t.subtitle.outputFormat}</label>
                 <select
                   value={format}
                   onChange={(e) => setFormat(e.target.value)}
@@ -250,14 +260,14 @@ export default function Subtitle() {
 
             {mode === 'embed' && (
               <div className="text-sm text-text-muted">
-                字幕将作为独立轨道嵌入视频，可在播放器中自由开关
+                {t.subtitle.embedDescription}
               </div>
             )}
 
             {mode === 'burn' && (
               <div className="space-y-6">
                 <div className="text-sm text-text-muted mb-4">
-                  字幕将永久烧录到视频画面中，无法关闭
+                  {t.subtitle.burnDescription}
                 </div>
 
                 {/* Font Settings */}
@@ -265,7 +275,7 @@ export default function Subtitle() {
                   <div>
                     <label className="block text-text-muted text-sm mb-2">
                       <Type size={16} className="inline mr-1" />
-                      字体大小
+                      {t.subtitle.fontSize}
                     </label>
                     <select
                       value={fontSize}
@@ -281,15 +291,15 @@ export default function Subtitle() {
                   </div>
 
                   <div>
-                    <label className="block text-text-muted text-sm mb-2">位置</label>
+                    <label className="block text-text-muted text-sm mb-2">{t.subtitle.subtitlePosition}</label>
                     <select
                       value={position}
                       onChange={(e) => setPosition(e.target.value)}
                       className="w-full bg-sidebar border border-sidebar rounded-lg px-4 py-2 text-text focus:outline-none focus:border-primary"
                     >
                       {positions.map((pos) => (
-                        <option key={pos} value={pos}>
-                          {pos === 'top' ? '顶部' : pos === 'middle' ? '中间' : '底部'}
+                        <option key={pos.value} value={pos.value}>
+                          {pos.label}
                         </option>
                       ))}
                     </select>
@@ -301,7 +311,7 @@ export default function Subtitle() {
                   <div>
                     <label className="block text-text-muted text-sm mb-2">
                       <Palette size={16} className="inline mr-1" />
-                      字体颜色
+                      {t.subtitle.fontColor}
                     </label>
                     <div className="flex space-x-2">
                       <input
@@ -320,7 +330,7 @@ export default function Subtitle() {
                   </div>
 
                   <div>
-                    <label className="block text-text-muted text-sm mb-2">描边颜色</label>
+                    <label className="block text-text-muted text-sm mb-2">{t.subtitle.outlineColor}</label>
                     <div className="flex space-x-2">
                       <input
                         type="color"
@@ -339,7 +349,7 @@ export default function Subtitle() {
                 </div>
 
                 <div>
-                  <label className="block text-text-muted text-sm mb-2">背景颜色</label>
+                  <label className="block text-text-muted text-sm mb-2">{t.subtitle.backgroundColor}</label>
                   <div className="flex space-x-2">
                     <input
                       type="color"
@@ -356,13 +366,13 @@ export default function Subtitle() {
                     />
                   </div>
                   <p className="text-xs text-text-muted mt-1">
-                    使用 8 位十六进制表示透明度（例如: #00000080 = 半透明黑色）
+                    {t.subtitle.alphaDescription}
                   </p>
                 </div>
 
                 {/* Preview */}
                 <div className="bg-sidebar rounded-lg p-4">
-                  <label className="block text-text-muted text-sm mb-2">样式预览</label>
+                  <label className="block text-text-muted text-sm mb-2">{t.subtitle.stylePreview}</label>
                   <div className="bg-bg-dark rounded-lg p-4 flex items-center justify-center" style={{ minHeight: '100px' }}>
                     <div
                       style={{
@@ -374,7 +384,7 @@ export default function Subtitle() {
                         borderRadius: '4px',
                       }}
                     >
-                      示例字幕文本
+                      {t.subtitle.sampleText}
                     </div>
                   </div>
                 </div>
@@ -390,12 +400,12 @@ export default function Subtitle() {
             <Play size={20} />
             <span>
               {isProcessing
-                ? '处理中...'
+                ? t.common.processing
                 : mode === 'extract'
-                ? '开始提取'
+                ? t.subtitle.startExtract
                 : mode === 'embed'
-                ? '嵌入字幕'
-                : '烧录字幕'}
+                ? t.subtitle.startEmbed
+                : t.subtitle.startBurn}
             </span>
           </button>
         </>

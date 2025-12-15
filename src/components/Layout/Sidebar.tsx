@@ -1,17 +1,20 @@
 import { NavLink } from 'react-router-dom'
 import { Video, Music, Scissors, Download, Stamp, FileText, Wrench, Settings } from 'lucide-react'
-
-const navItems = [
-  { path: '/', icon: Video, label: '视频转换' },
-  { path: '/audio', icon: Music, label: '音频处理' },
-  { path: '/edit', icon: Scissors, label: '视频剪辑' },
-  { path: '/watermark', icon: Stamp, label: '添加水印' },
-  { path: '/subtitle', icon: FileText, label: '字幕处理' },
-  { path: '/tools', icon: Wrench, label: '工具箱' },
-  { path: '/stream', icon: Download, label: '流媒体' },
-]
+import { useTranslation } from '../../hooks/useTranslation'
 
 export default function Sidebar() {
+  const t = useTranslation()
+  
+  const navItems = [
+    { path: '/', icon: Video, label: t.nav.convert },
+    { path: '/audio', icon: Music, label: t.nav.audio },
+    { path: '/edit', icon: Scissors, label: t.nav.edit },
+    { path: '/watermark', icon: Stamp, label: t.nav.watermark },
+    { path: '/subtitle', icon: FileText, label: t.nav.subtitle },
+    { path: '/tools', icon: Wrench, label: t.nav.tools },
+    { path: '/stream', icon: Download, label: t.nav.stream },
+  ]
+
   return (
     <aside className="w-20 bg-sidebar flex flex-col items-center py-4 space-y-1">
       {navItems.map(({ path, icon: Icon, label }) => (
@@ -46,7 +49,7 @@ export default function Sidebar() {
         }
       >
         <Settings size={22} />
-        <span className="text-[10px] mt-1 font-medium">设置</span>
+        <span className="text-[10px] mt-1 font-medium">{t.nav.settings}</span>
       </NavLink>
     </aside>
   )

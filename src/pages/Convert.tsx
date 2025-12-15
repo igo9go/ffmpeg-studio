@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import FileDropZone from '../components/FileDropZone'
 import { useTaskStore } from '../stores/taskStore'
+import { useSettingsStore } from '../stores/settingsStore'
+import { useTranslation } from '../hooks/useTranslation'
 import { Settings, Play, ChevronDown, ChevronUp, Terminal, Sliders, Save, FolderOpen, Trash2 } from 'lucide-react'
 import type { ConvertOptions } from '../types/electron'
 
@@ -34,9 +36,11 @@ interface ParameterTemplate {
 const TEMPLATES_STORAGE_KEY = 'ffmpeg-studio-templates'
 
 export default function Convert() {
+  const t = useTranslation()
+  const { settings } = useSettingsStore()
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [format, setFormat] = useState('mp4')
-  const [resolution, setResolution] = useState('原始')
+  const [resolution, setResolution] = useState(settings.language === 'en' ? 'Original' : '原始')
   const [codec, setCodec] = useState('h264')
   const [crf, setCrf] = useState(23)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -210,7 +214,7 @@ export default function Convert() {
     }
 
     // Resolution
-    if (resolution !== '原始') {
+    if (resolution !== '原始' && resolution !== 'Original') {
       cmd += ` -s ${resolution}`
     }
 
@@ -264,7 +268,7 @@ export default function Convert() {
           input: inputFile,
           output: outputFile,
           format,
-          resolution: resolution === '原始' ? undefined : resolution,
+          resolution: (resolution === '原始' || resolution === 'Original') ? undefined : resolution,
           codec,
           crf,
           // Smart compression: apply video bitrate if calculated
@@ -297,8 +301,8 @@ export default function Convert() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-text mb-2">视频转换</h2>
-        <p className="text-text-muted">转换视频格式、调整分辨率和压缩质量</p>
+        <h2 className="text-2xl font-bold text-text mb-2">{t.convert.title}</h2>
+        <p className="text-text-muted">{t.convert.description}</p>
       </div>
 
       <FileDropZone
@@ -323,7 +327,7 @@ export default function Convert() {
                 }`}
               >
                 <Sliders size={18} />
-                <span>界面模式</span>
+                <span>{settings.language === 'en' ? 'UI Mode' : '界面模式'}</span>
               </button>
               <button
                 onClick={() => {
@@ -341,7 +345,7 @@ export default function Convert() {
                 }`}
               >
                 <Terminal size={18} />
-                <span>命令模式</span>
+                <span>{settings.language === 'en' ? 'Command Mode' : '命令模式'}</span>
               </button>
             </div>
           </div>
@@ -355,7 +359,7 @@ export default function Convert() {
               >
                 <div className="flex items-center space-x-2">
                   <FolderOpen size={20} />
-                  <h3 className="font-semibold">参数模板</h3>
+                  <h3 className="font-semibold">{settings.language === 'en' ? 'Parameter Templates' : '参数模板'}</h3>
                   {templates.length > 0 && (
                     <span className="text-xs text-text-muted">({templates.length})</span>
                   )}
@@ -367,13 +371,13 @@ export default function Convert() {
                 <div className="space-y-4 pt-4 border-t border-sidebar">
                   {/* Save Template */}
                   <div className="space-y-2">
-                    <label className="block text-text-muted text-sm">保存当前参数为模板</label>
+                    <label className="block text-text-muted text-sm">{settings.language === 'en' ? 'Save current parameters as template' : '保存当前参数为模板'}</label>
                     <div className="flex space-x-2">
                       <input
                         type="text"
                         value={templateName}
                         onChange={(e) => setTemplateName(e.target.value)}
-                        placeholder="输入模板名称..."
+                        placeholder={settings.language === 'en' ? 'Enter template name...' : '输入模板名称...'}
                         className="flex-1 bg-sidebar border border-sidebar rounded-lg px-4 py-2 text-text focus:outline-none focus:border-primary"
                         onKeyPress={(e) => e.key === 'Enter' && saveTemplate()}
                       />
@@ -383,7 +387,7 @@ export default function Convert() {
                         className="px-4 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg transition-colors flex items-center space-x-2"
                       >
                         <Save size={18} />
-                        <span>保存</span>
+                        <span>{settings.language === 'en' ? 'Save' : '保存'}</span>
                       </button>
                     </div>
                   </div>
@@ -391,7 +395,7 @@ export default function Convert() {
                   {/* Template List */}
                   {templates.length > 0 && (
                     <div className="space-y-2">
-                      <label className="block text-text-muted text-sm">已保存的模板</label>
+                      <label className="block text-text-muted text-sm">{settings.language === 'en' ? 'Saved templates' : '已保存的模板'}</label>
                       <div className="space-y-2">
                         {templates.map((template) => (
                           <div
@@ -401,7 +405,7 @@ export default function Convert() {
                             <div className="flex-1">
                               <div className="text-text font-medium">{template.name}</div>
                               <div className="text-xs text-text-muted mt-1">
-                                {template.codec.toUpperCase()} · {template.resolution === '原始' ? '原始分辨率' : template.resolution} · CRF {template.crf}
+                                {template.codec.toUpperCase()} · {template.resolution === '原始' || template.resolution === 'Original' ? (settings.language === 'en' ? 'Original resolution' : '原始分辨率') : template.resolution} · CRF {template.crf}
                               </div>
                             </div>
                             <div className="flex items-center space-x-2">
@@ -409,7 +413,7 @@ export default function Convert() {
                                 onClick={() => loadTemplate(template)}
                                 className="px-3 py-1 bg-primary hover:bg-primary-hover text-white text-sm rounded-lg transition-colors"
                               >
-                                加载
+                                {settings.language === 'en' ? 'Load' : '加载'}
                               </button>
                               <button
                                 onClick={() => deleteTemplate(template.id)}
@@ -426,7 +430,7 @@ export default function Convert() {
 
                   {templates.length === 0 && (
                     <div className="text-center text-text-muted text-sm py-4">
-                      还没有保存任何模板
+                      {settings.language === 'en' ? 'No templates saved yet' : '还没有保存任何模板'}
                     </div>
                   )}
                 </div>
@@ -439,13 +443,13 @@ export default function Convert() {
             <div className="bg-card rounded-xl p-6 space-y-4">
               <div className="flex items-center space-x-2 text-text">
                 <Settings size={20} />
-                <h3 className="font-semibold">智能压缩</h3>
+                <h3 className="font-semibold">{t.convert.smartCompression}</h3>
               </div>
 
               <div className="space-y-4">
                 {/* Compression Mode Selector */}
                 <div>
-                  <label className="block text-text-muted text-sm mb-2">压缩模式</label>
+                  <label className="block text-text-muted text-sm mb-2">{settings.language === 'en' ? 'Compression Mode' : '压缩模式'}</label>
                   <div className="grid grid-cols-3 gap-2">
                     <button
                       onClick={() => setCompressionMode('none')}
@@ -455,7 +459,7 @@ export default function Convert() {
                           : 'bg-sidebar text-text-muted hover:text-text'
                       }`}
                     >
-                      质量优先
+                      {settings.language === 'en' ? 'Quality First' : '质量优先'}
                     </button>
                     <button
                       onClick={() => setCompressionMode('size')}
@@ -465,7 +469,7 @@ export default function Convert() {
                           : 'bg-sidebar text-text-muted hover:text-text'
                       }`}
                     >
-                      目标体积
+                      {settings.language === 'en' ? 'Target Size' : '目标体积'}
                     </button>
                     <button
                       onClick={() => setCompressionMode('bitrate')}
@@ -475,7 +479,7 @@ export default function Convert() {
                           : 'bg-sidebar text-text-muted hover:text-text'
                       }`}
                     >
-                      目标码率
+                      {settings.language === 'en' ? 'Target Bitrate' : '目标码率'}
                     </button>
                   </div>
                 </div>
@@ -484,7 +488,7 @@ export default function Convert() {
                 {compressionMode === 'size' && (
                   <div className="space-y-2">
                     <label className="block text-text-muted text-sm">
-                      目标文件大小: {targetSize} MB
+                      {t.convert.targetSize}: {targetSize} MB
                     </label>
                     <input
                       type="range"
@@ -502,12 +506,12 @@ export default function Convert() {
                     </div>
                     {videoDuration > 0 && (
                       <div className="text-xs text-text-muted mt-2">
-                        预计视频码率: {calculateBitrateFromSize(targetSize, videoDuration).toLocaleString()} kbps
+                        {settings.language === 'en' ? 'Estimated video bitrate' : '预计视频码率'}: {calculateBitrateFromSize(targetSize, videoDuration).toLocaleString()} kbps
                       </div>
                     )}
                     {videoDuration === 0 && (
                       <div className="text-xs text-yellow-400 mt-2">
-                        ⚠️ 需要获取视频时长来计算码率
+                        ⚠️ {settings.language === 'en' ? 'Need video duration to calculate bitrate' : '需要获取视频时长来计算码率'}
                       </div>
                     )}
                   </div>
@@ -517,7 +521,7 @@ export default function Convert() {
                 {compressionMode === 'bitrate' && (
                   <div className="space-y-2">
                     <label className="block text-text-muted text-sm">
-                      目标视频码率: {targetBitrate} kbps
+                      {t.convert.videoBitrate}: {targetBitrate} kbps
                     </label>
                     <input
                       type="range"
@@ -535,7 +539,7 @@ export default function Convert() {
                     </div>
                     {videoDuration > 0 && (
                       <div className="text-xs text-text-muted mt-2">
-                        预计文件大小: {Math.round((targetBitrate * videoDuration) / 8192)} MB
+                        {settings.language === 'en' ? 'Estimated file size' : '预计文件大小'}: {Math.round((targetBitrate * videoDuration) / 8192)} MB
                       </div>
                     )}
                   </div>
@@ -544,7 +548,9 @@ export default function Convert() {
                 {/* Quality Mode Description */}
                 {compressionMode === 'none' && (
                   <div className="text-sm text-text-muted">
-                    使用 CRF 质量模式，根据滑块设置自动调节码率以达到目标质量
+                    {settings.language === 'en'
+                      ? 'Uses CRF quality mode, automatically adjusts bitrate based on slider setting to achieve target quality'
+                      : '使用 CRF 质量模式，根据滑块设置自动调节码率以达到目标质量'}
                   </div>
                 )}
               </div>
@@ -556,16 +562,18 @@ export default function Convert() {
             <div className="bg-card rounded-xl p-6 space-y-4">
               <div className="flex items-center space-x-2 text-text">
                 <Terminal size={20} />
-                <h3 className="font-semibold">FFmpeg 命令</h3>
+                <h3 className="font-semibold">FFmpeg {settings.language === 'en' ? 'Command' : '命令'}</h3>
               </div>
               <textarea
                 value={customCommand}
                 onChange={(e) => setCustomCommand(e.target.value)}
-                placeholder="输入自定义 FFmpeg 命令..."
+                placeholder={settings.language === 'en' ? 'Enter custom FFmpeg command...' : '输入自定义 FFmpeg 命令...'}
                 className="w-full h-32 bg-sidebar border border-sidebar rounded-lg px-4 py-3 text-text font-mono text-sm focus:outline-none focus:border-primary resize-none"
               />
               <p className="text-xs text-text-muted">
-                提示：输入和输出文件路径会在执行时自动替换为实际路径
+                {settings.language === 'en'
+                  ? 'Tip: Input and output file paths will be automatically replaced with actual paths during execution'
+                  : '提示：输入和输出文件路径会在执行时自动替换为实际路径'}
               </p>
             </div>
           )}
@@ -576,12 +584,12 @@ export default function Convert() {
               <div className="bg-card rounded-xl p-6 space-y-6">
                 <div className="flex items-center space-x-2 text-text">
                   <Settings size={20} />
-                  <h3 className="font-semibold">输出设置</h3>
+                  <h3 className="font-semibold">{settings.language === 'en' ? 'Output Settings' : '输出设置'}</h3>
                 </div>
 
             <div className="grid grid-cols-2 gap-6">
               <div>
-                <label className="block text-text-muted text-sm mb-2">输出格式</label>
+                <label className="block text-text-muted text-sm mb-2">{t.convert.format}</label>
                 <select
                   value={format}
                   onChange={(e) => setFormat(e.target.value)}
@@ -596,7 +604,7 @@ export default function Convert() {
               </div>
 
               <div>
-                <label className="block text-text-muted text-sm mb-2">分辨率</label>
+                <label className="block text-text-muted text-sm mb-2">{t.convert.resolution}</label>
                 <select
                   value={resolution}
                   onChange={(e) => setResolution(e.target.value)}
@@ -604,14 +612,14 @@ export default function Convert() {
                 >
                   {resolutions.map((r) => (
                     <option key={r} value={r}>
-                      {r === '原始' ? r : r.split('x')[1] + 'p'}
+                      {r === '原始' ? t.convert.original : r.split('x')[1] + 'p'}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-text-muted text-sm mb-2">编码器</label>
+                <label className="block text-text-muted text-sm mb-2">{t.convert.codec}</label>
                 <select
                   value={codec}
                   onChange={(e) => setCodec(e.target.value)}
@@ -627,7 +635,7 @@ export default function Convert() {
 
               <div>
                 <label className="block text-text-muted text-sm mb-2">
-                  质量 (CRF: {crf})
+                  {t.convert.quality} (CRF: {crf})
                 </label>
                 <input
                   type="range"
@@ -638,8 +646,8 @@ export default function Convert() {
                   className="w-full"
                 />
                 <div className="flex justify-between text-xs text-text-muted mt-1">
-                  <span>最高质量</span>
-                  <span>最小体积</span>
+                  <span>{settings.language === 'en' ? 'Best Quality' : '最高质量'}</span>
+                  <span>{settings.language === 'en' ? 'Smallest Size' : '最小体积'}</span>
                 </div>
               </div>
             </div>
@@ -653,7 +661,7 @@ export default function Convert() {
             >
               <div className="flex items-center space-x-2">
                 <Settings size={20} />
-                <h3 className="font-semibold">高级编码参数</h3>
+                <h3 className="font-semibold">{settings.language === 'en' ? 'Advanced Encoding Parameters' : '高级编码参数'}</h3>
               </div>
               {showAdvanced ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
             </button>
@@ -822,7 +830,7 @@ export default function Convert() {
             className="w-full bg-primary hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 px-6 rounded-xl transition-colors flex items-center justify-center space-x-2"
           >
             <Play size={20} />
-            <span>{isProcessing ? '处理中...' : '开始转换'}</span>
+            <span>{isProcessing ? t.common.processing : t.convert.startConvert}</span>
           </button>
         </>
       )}

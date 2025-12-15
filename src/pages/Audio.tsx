@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import FileDropZone from '../components/FileDropZone'
 import { useTaskStore } from '../stores/taskStore'
+import { useSettingsStore } from '../stores/settingsStore'
+import { useTranslation } from '../hooks/useTranslation'
 import { Music, Settings, Volume2, Shuffle, Merge } from 'lucide-react'
 
 const audioFormats = ['mp3', 'aac', 'wav', 'flac', 'ogg']
@@ -11,13 +13,15 @@ const channels = ['原始', '1', '2']
 type AudioMode = 'extract' | 'replace' | 'merge' | 'volume'
 
 export default function Audio() {
+  const t = useTranslation()
+  const { settings } = useSettingsStore()
   const [mode, setMode] = useState<AudioMode>('extract')
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [audioTrack, setAudioTrack] = useState<string>('')
   const [format, setFormat] = useState('mp3')
   const [bitrate, setBitrate] = useState('192k')
-  const [sampleRate, setSampleRate] = useState('原始')
-  const [channelCount, setChannelCount] = useState('原始')
+  const [sampleRate, setSampleRate] = useState(settings.language === 'en' ? 'Original' : '原始')
+  const [channelCount, setChannelCount] = useState(settings.language === 'en' ? 'Original' : '原始')
   const [volume, setVolume] = useState(100)
   const [fadeIn, setFadeIn] = useState(0)
   const [fadeOut, setFadeOut] = useState(0)
@@ -74,8 +78,8 @@ export default function Audio() {
             output: outputFile,
             format,
             bitrate,
-            sampleRate: sampleRate === '原始' ? undefined : parseInt(sampleRate),
-            channels: channelCount === '原始' ? undefined : parseInt(channelCount),
+            sampleRate: (sampleRate === '原始' || sampleRate === 'Original') ? undefined : parseInt(sampleRate),
+            channels: (channelCount === '原始' || channelCount === 'Original') ? undefined : parseInt(channelCount),
           })
 
           addTask({
@@ -125,8 +129,8 @@ export default function Audio() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-text mb-2">音频处理</h2>
-        <p className="text-text-muted">提取、替换、合并音频或调整音量</p>
+        <h2 className="text-2xl font-bold text-text mb-2">{t.audio.title}</h2>
+        <p className="text-text-muted">{t.audio.description}</p>
       </div>
 
       <div className="grid grid-cols-4 gap-2">
@@ -143,23 +147,23 @@ export default function Audio() {
           }`}
         >
           <Music size={18} className="inline mr-2" />
-          提取音频
+          {t.audio.extractAudio}
         </button>
         <button
           disabled
-          title="功能开发中，即将推出"
+          title={settings.language === 'en' ? 'Feature in development, coming soon' : '功能开发中，即将推出'}
           className="py-2 px-4 rounded-lg font-medium transition-colors bg-card text-text-muted opacity-50 cursor-not-allowed"
         >
           <Shuffle size={18} className="inline mr-2" />
-          替换音轨
+          {settings.language === 'en' ? 'Replace Track' : '替换音轨'}
         </button>
         <button
           disabled
-          title="功能开发中，即将推出"
+          title={settings.language === 'en' ? 'Feature in development, coming soon' : '功能开发中，即将推出'}
           className="py-2 px-4 rounded-lg font-medium transition-colors bg-card text-text-muted opacity-50 cursor-not-allowed"
         >
           <Merge size={18} className="inline mr-2" />
-          合并音频
+          {settings.language === 'en' ? 'Merge Audio' : '合并音频'}
         </button>
         <button
           onClick={() => {
@@ -174,7 +178,7 @@ export default function Audio() {
           }`}
         >
           <Volume2 size={18} className="inline mr-2" />
-          音量调节
+          {t.audio.volume}
         </button>
       </div>
 
@@ -189,21 +193,23 @@ export default function Audio() {
       {(mode === 'replace' || mode === 'merge') && selectedFiles.length > 0 && (
         <div className="bg-card rounded-xl p-4">
           <label className="block text-text-muted text-sm mb-2">
-            {mode === 'replace' ? '选择新音轨' : '选择要合并的音频'}
+            {mode === 'replace'
+              ? (settings.language === 'en' ? 'Select new audio track' : '选择新音轨')
+              : (settings.language === 'en' ? 'Select audio to merge' : '选择要合并的音频')}
           </label>
           <div className="flex space-x-2">
             <input
               type="text"
               value={audioTrack ? audioTrack.split('/').pop() : ''}
               readOnly
-              placeholder="未选择音频文件"
+              placeholder={settings.language === 'en' ? 'No audio file selected' : '未选择音频文件'}
               className="flex-1 bg-sidebar border border-sidebar rounded-lg px-4 py-2 text-text"
             />
             <button
               onClick={handleSelectAudioTrack}
               className="px-4 py-2 bg-sidebar hover:bg-primary/20 rounded-lg text-text transition-colors"
             >
-              选择
+              {settings.language === 'en' ? 'Select' : '选择'}
             </button>
           </div>
         </div>
@@ -214,13 +220,13 @@ export default function Audio() {
           <div className="bg-card rounded-xl p-6 space-y-6">
             <div className="flex items-center space-x-2 text-text">
               <Settings size={20} />
-              <h3 className="font-semibold">输出设置</h3>
+              <h3 className="font-semibold">{settings.language === 'en' ? 'Output Settings' : '输出设置'}</h3>
             </div>
 
             {(mode === 'extract' || mode === 'volume') && (
               <div className="grid grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-text-muted text-sm mb-2">输出格式</label>
+                  <label className="block text-text-muted text-sm mb-2">{t.audio.outputFormat}</label>
                   <select
                     value={format}
                     onChange={(e) => setFormat(e.target.value)}
@@ -235,7 +241,7 @@ export default function Audio() {
                 </div>
 
                 <div>
-                  <label className="block text-text-muted text-sm mb-2">码率</label>
+                  <label className="block text-text-muted text-sm mb-2">{t.audio.bitrate}</label>
                   <select
                     value={bitrate}
                     onChange={(e) => setBitrate(e.target.value)}
@@ -250,7 +256,7 @@ export default function Audio() {
                 </div>
 
                 <div>
-                  <label className="block text-text-muted text-sm mb-2">采样率</label>
+                  <label className="block text-text-muted text-sm mb-2">{t.audio.sampleRate}</label>
                   <select
                     value={sampleRate}
                     onChange={(e) => setSampleRate(e.target.value)}
@@ -258,14 +264,14 @@ export default function Audio() {
                   >
                     {sampleRates.map((sr) => (
                       <option key={sr} value={sr}>
-                        {sr === '原始' ? sr : `${parseInt(sr) / 1000}kHz`}
+                        {sr === '原始' ? (settings.language === 'en' ? 'Original' : '原始') : `${parseInt(sr) / 1000}kHz`}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-text-muted text-sm mb-2">声道</label>
+                  <label className="block text-text-muted text-sm mb-2">{t.audio.channels}</label>
                   <select
                     value={channelCount}
                     onChange={(e) => setChannelCount(e.target.value)}
@@ -273,7 +279,11 @@ export default function Audio() {
                   >
                     {channels.map((ch) => (
                       <option key={ch} value={ch}>
-                        {ch === '原始' ? ch : ch === '1' ? '单声道' : '立体声'}
+                        {ch === '原始'
+                          ? (settings.language === 'en' ? 'Original' : '原始')
+                          : ch === '1'
+                          ? (settings.language === 'en' ? 'Mono' : '单声道')
+                          : (settings.language === 'en' ? 'Stereo' : '立体声')}
                       </option>
                     ))}
                   </select>
@@ -285,7 +295,7 @@ export default function Audio() {
               <div className="space-y-4 border-t border-sidebar pt-4">
                 <div>
                   <label className="block text-text-muted text-sm mb-2">
-                    音量: {volume}%
+                    {t.audio.volume}: {volume}%
                   </label>
                   <input
                     type="range"
@@ -297,7 +307,7 @@ export default function Audio() {
                     className="w-full"
                   />
                   <div className="flex justify-between text-xs text-text-muted mt-1">
-                    <span>静音</span>
+                    <span>{settings.language === 'en' ? 'Mute' : '静音'}</span>
                     <span>100%</span>
                     <span>200%</span>
                   </div>
@@ -306,7 +316,7 @@ export default function Audio() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-text-muted text-sm mb-2">
-                      淡入: {fadeIn}秒
+                      {t.audio.fadeIn}: {fadeIn}{settings.language === 'en' ? 's' : '秒'}
                     </label>
                     <input
                       type="range"
@@ -321,7 +331,7 @@ export default function Audio() {
 
                   <div>
                     <label className="block text-text-muted text-sm mb-2">
-                      淡出: {fadeOut}秒
+                      {t.audio.fadeOut}: {fadeOut}{settings.language === 'en' ? 's' : '秒'}
                     </label>
                     <input
                       type="range"
@@ -346,14 +356,14 @@ export default function Audio() {
             <Music size={20} />
             <span>
               {isProcessing
-                ? '处理中...'
+                ? t.common.processing
                 : mode === 'extract'
-                ? '开始提取'
+                ? t.audio.startExtract
                 : mode === 'replace'
-                ? '替换音轨'
+                ? (settings.language === 'en' ? 'Replace Track' : '替换音轨')
                 : mode === 'merge'
-                ? '合并音频'
-                : '调整音量'}
+                ? (settings.language === 'en' ? 'Merge Audio' : '合并音频')
+                : (settings.language === 'en' ? 'Adjust Volume' : '调整音量')}
             </span>
           </button>
         </>
