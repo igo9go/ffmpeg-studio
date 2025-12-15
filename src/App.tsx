@@ -6,6 +6,7 @@ import Audio from './pages/Audio'
 import Edit from './pages/Edit'
 import Stream from './pages/Stream'
 import Watermark from './pages/Watermark'
+import Subtitle from './pages/Subtitle'
 import Tools from './pages/Tools'
 import Settings from './pages/Settings'
 import { useEffect } from 'react'
@@ -38,6 +39,7 @@ function App() {
       updateTask(taskId, {
         status: 'completed',
         progress: 100,
+        endTime: Date.now(),
       })
     })
 
@@ -46,15 +48,43 @@ function App() {
       updateTask(taskId, {
         status: 'error',
         error,
+        endTime: Date.now(),
       })
+    })
+
+    // New: Command capture listener
+    const unsubscribeCommand = window.electronAPI.onCommand?.(({ taskId, command }) => {
+      console.log('Command event:', taskId, command)
+      updateTask(taskId, {
+        command,
+        startTime: Date.now(),
+      })
+    })
+
+    // New: Log capture listener
+    const unsubscribeLog = window.electronAPI.onLog?.(({ taskId, type, line }) => {
+      // Get current tasks from store to avoid stale closure
+      const currentTasks = useTaskStore.getState().tasks
+      const task = currentTasks.find(t => t.id === taskId)
+      if (task) {
+        const logs = task.logs || { stdout: [], stderr: [] }
+        if (type === 'stderr') {
+          logs.stderr.push(line)
+        } else {
+          logs.stdout.push(line)
+        }
+        updateTask(taskId, { logs })
+      }
     })
 
     return () => {
       unsubscribeProgress()
       unsubscribeComplete()
       unsubscribeError()
+      unsubscribeCommand?.()
+      unsubscribeLog?.()
     }
-  }, [updateTask])
+  }, [updateTask])  // Removed 'tasks' to prevent re-registration on every task update
 
   return (
     <BrowserRouter>
@@ -64,6 +94,7 @@ function App() {
           <Route path="/audio" element={<Audio />} />
           <Route path="/edit" element={<Edit />} />
           <Route path="/watermark" element={<Watermark />} />
+          <Route path="/subtitle" element={<Subtitle />} />
           <Route path="/tools" element={<Tools />} />
           <Route path="/stream" element={<Stream />} />
           <Route path="/settings" element={<Settings />} />

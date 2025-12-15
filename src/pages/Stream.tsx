@@ -6,7 +6,7 @@ export default function Stream() {
   const [url, setUrl] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
 
-  const { addTask, updateTask } = useTaskStore()
+  const { addTask } = useTaskStore()
 
   const handleDownload = async () => {
     if (!url.trim()) return

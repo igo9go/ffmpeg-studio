@@ -244,11 +244,16 @@ export default function Settings() {
           <input
             type="range"
             min="1"
-            max="5"
+            max="10"
             value={settings.maxConcurrentTasks}
             onChange={(e) => updateSettings({ maxConcurrentTasks: parseInt(e.target.value) })}
             className="w-full"
           />
+          <div className="flex justify-between text-xs text-text-muted mt-1">
+            <span>1</span>
+            <span>5</span>
+            <span>10</span>
+          </div>
         </div>
       </div>
 

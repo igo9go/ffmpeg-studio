@@ -1,10 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import FileDropZone from '../components/FileDropZone'
+import AdvancedTimeline from '../components/AdvancedTimeline'
+import CropOverlay from '../components/CropOverlay'
+import { useKeyframes } from '../hooks/useKeyframes'
 import { useTaskStore } from '../stores/taskStore'
-import { Scissors, Play, Plus, ArrowUpDown, Grid3x3 } from 'lucide-react'
+import { toast } from '../stores/toastStore'
+import { Scissors, Play, Plus, ArrowUpDown, Grid3x3, Crop } from 'lucide-react'
 import { MediaInfo } from '../types/electron.d'
 
-type EditMode = 'trim' | 'merge' | 'batch'
+type EditMode = 'trim' | 'merge' | 'batch' | 'crop'
 
 export default function Edit() {
   const [mode, setMode] = useState<EditMode>('trim')
@@ -15,10 +19,83 @@ export default function Edit() {
   const [isProcessing, setIsProcessing] = useState(false)
   const [batchInterval, setBatchInterval] = useState(60) // 默认60秒
 
-  const { addTask, updateTask } = useTaskStore()
+  // Crop mode state
+  const [cropRect, setCropRect] = useState({ x: 0, y: 0, width: 640, height: 480 })
+  const [aspectRatio, setAspectRatio] = useState<'16:9' | '4:3' | '1:1' | '9:16' | 'free'>('16:9')
+  const videoRef = useRef<HTMLVideoElement>(null)
+
+  // Adjust crop rect when aspect ratio changes
+  useEffect(() => {
+    if (!mediaInfo || mode !== 'crop') return
+
+    const getAspectRatioValue = (): number | null => {
+      switch (aspectRatio) {
+        case '16:9': return 16 / 9
+        case '4:3': return 4 / 3
+        case '1:1': return 1
+        case '9:16': return 9 / 16
+        case 'free': return null
+        default: return null
+      }
+    }
+
+    const ratio = getAspectRatioValue()
+    if (!ratio) return // Free mode, don't adjust
+
+    const currentRatio = cropRect.width / cropRect.height
+    let newWidth = cropRect.width
+    let newHeight = cropRect.height
+    let newX = cropRect.x
+    let newY = cropRect.y
+
+    // Adjust dimensions to match new aspect ratio
+    if (Math.abs(currentRatio - ratio) > 0.01) { // Only adjust if ratio is different
+      if (currentRatio > ratio) {
+        // Current is wider, adjust width
+        newWidth = cropRect.height * ratio
+      } else {
+        // Current is taller, adjust height
+        newHeight = cropRect.width / ratio
+      }
+
+      // Keep crop centered
+      newX = cropRect.x + (cropRect.width - newWidth) / 2
+      newY = cropRect.y + (cropRect.height - newHeight) / 2
+
+      // Constrain to bounds
+      if (newX < 0) newX = 0
+      if (newY < 0) newY = 0
+      if (newX + newWidth > mediaInfo.width!) {
+        newX = mediaInfo.width! - newWidth
+      }
+      if (newY + newHeight > mediaInfo.height!) {
+        newY = mediaInfo.height! - newHeight
+      }
+
+      // Ensure minimum size
+      if (newWidth < 32) newWidth = 32
+      if (newHeight < 32) newHeight = 32
+
+      setCropRect({
+        x: Math.round(newX),
+        y: Math.round(newY),
+        width: Math.round(newWidth),
+        height: Math.round(newHeight)
+      })
+    }
+  }, [aspectRatio, mediaInfo, mode])
+
+  // Keyframes and timeline state
+  const [enableSnap, setEnableSnap] = useState(true)
+  const [currentTime, setCurrentTime] = useState(0)
+  const { keyframes, loading: keyframesLoading } = useKeyframes(
+    mode === 'trim' || mode === 'crop' ? selectedFiles[0] : null
+  )
+
+  const { addTask } = useTaskStore()
 
   useEffect(() => {
-    if (selectedFiles.length === 1 && (mode === 'trim' || mode === 'batch')) {
+    if (selectedFiles.length === 1 && (mode === 'trim' || mode === 'batch' || mode === 'crop')) {
       loadMediaInfo(selectedFiles[0])
     }
   }, [selectedFiles, mode])
@@ -41,7 +118,7 @@ export default function Edit() {
   }
 
   const handleFilesSelected = (files: string[]) => {
-    if (mode === 'trim' || mode === 'batch') {
+    if (mode === 'trim' || mode === 'batch' || mode === 'crop') {
       setSelectedFiles([files[0]])
     } else {
       setSelectedFiles((prev) => [...prev, ...files])
@@ -70,7 +147,43 @@ export default function Edit() {
     setIsProcessing(true)
 
     try {
-      if (mode === 'batch') {
+      if (mode === 'crop') {
+        // Validate crop dimensions (minimum 10 pixels to be practical)
+        const MIN_DIMENSION = 10
+        if (cropRect.width < MIN_DIMENSION || cropRect.height < MIN_DIMENSION) {
+          toast.warning(
+            '裁剪区域太小',
+            `裁剪区域的宽度和高度必须至少为 ${MIN_DIMENSION} 像素`
+          )
+          setIsProcessing(false)
+          return
+        }
+
+        // Handle crop mode
+        const inputFile = selectedFiles[0]
+        const ext = inputFile.split('.').pop()
+        const outputFile = await window.electronAPI.saveFile({
+          defaultPath: inputFile.replace(/\.[^/.]+$/, `_cropped.${ext}`),
+          filters: [{ name: 'Video Files', extensions: [ext || 'mp4'] }],
+        })
+
+        if (outputFile) {
+          const taskId = await window.electronAPI.crop({
+            input: inputFile,
+            output: outputFile,
+            x: cropRect.x,
+            y: cropRect.y,
+            width: cropRect.width,
+            height: cropRect.height,
+          })
+
+          addTask({
+            type: 'crop',
+            inputFile,
+            outputFile,
+          }, taskId)
+        }
+      } else if (mode === 'batch') {
         const inputFile = selectedFiles[0]
         const ext = inputFile.split('.').pop()
         const baseName = inputFile.split('/').pop()?.replace(/\.[^/.]+$/, '') || 'video'
@@ -169,7 +282,7 @@ export default function Edit() {
         <p className="text-text-muted">裁剪视频片段或合并多个视频</p>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-4 gap-2">
         <button
           onClick={() => {
             setMode('trim')
@@ -183,6 +296,20 @@ export default function Edit() {
         >
           <Scissors size={18} className="inline mr-2" />
           裁剪片段
+        </button>
+        <button
+          onClick={() => {
+            setMode('crop')
+            setSelectedFiles([])
+          }}
+          className={`py-2 px-4 rounded-lg font-medium transition-colors ${
+            mode === 'crop'
+              ? 'bg-primary text-white'
+              : 'bg-card text-text-muted hover:text-text'
+          }`}
+        >
+          <Crop size={18} className="inline mr-2" />
+          画面裁剪
         </button>
         <button
           onClick={() => {
@@ -302,7 +429,18 @@ export default function Edit() {
 
       {mode === 'trim' && selectedFiles.length === 1 && mediaInfo && (
         <div className="bg-card rounded-xl p-6 space-y-4">
-          <h3 className="text-text font-semibold">时间范围</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-text font-semibold">时间范围</h3>
+            <label className="flex items-center space-x-2 text-text-muted text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={enableSnap}
+                onChange={(e) => setEnableSnap(e.target.checked)}
+                className="rounded"
+              />
+              <span>吸附到 I 帧</span>
+            </label>
+          </div>
 
           <div className="text-text-muted text-sm mb-2">
             视频时长: {formatTime(mediaInfo.duration)}
@@ -313,26 +451,79 @@ export default function Edit() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-text-muted text-sm mb-2">开始时间</label>
-              <input
-                type="text"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                placeholder="00:00:00"
-                className="w-full bg-sidebar border border-sidebar rounded-lg px-4 py-2 text-text focus:outline-none focus:border-primary"
-              />
+          {keyframesLoading && (
+            <div className="text-text-muted text-sm">加载关键帧中...</div>
+          )}
+
+          <AdvancedTimeline
+            duration={mediaInfo.duration}
+            currentTime={currentTime}
+            startTime={parseFloat(startTime.split(':').reduce((acc, time) => (60 * acc) + +time, 0).toFixed(2))}
+            endTime={parseFloat(endTime.split(':').reduce((acc, time) => (60 * acc) + +time, 0).toFixed(2))}
+            keyframes={keyframes}
+            snapToKeyframes={enableSnap}
+            onCurrentTimeChange={setCurrentTime}
+            onStartTimeChange={(time) => setStartTime(formatTime(time))}
+            onEndTimeChange={(time) => setEndTime(formatTime(time))}
+          />
+        </div>
+      )}
+
+      {mode === 'crop' && selectedFiles.length === 1 && mediaInfo && (
+        <div className="bg-card rounded-xl p-6 space-y-4">
+          <h3 className="text-text font-semibold">画面裁剪</h3>
+
+          <div className="text-text-muted text-sm mb-2">
+            分辨率: {mediaInfo.width}x{mediaInfo.height}
+          </div>
+
+          {/* Aspect Ratio Controls */}
+          <div>
+            <label className="block text-text-muted text-sm mb-2">宽高比</label>
+            <div className="flex gap-2">
+              {(['16:9', '4:3', '1:1', '9:16', 'free'] as const).map((ratio) => (
+                <button
+                  key={ratio}
+                  onClick={() => setAspectRatio(ratio)}
+                  className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${
+                    aspectRatio === ratio
+                      ? 'bg-primary text-white'
+                      : 'bg-sidebar text-text-muted hover:text-text'
+                  }`}
+                >
+                  {ratio === 'free' ? '自由' : ratio}
+                </button>
+              ))}
             </div>
-            <div>
-              <label className="block text-text-muted text-sm mb-2">结束时间</label>
-              <input
-                type="text"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                placeholder="00:00:00"
-                className="w-full bg-sidebar border border-sidebar rounded-lg px-4 py-2 text-text focus:outline-none focus:border-primary"
+          </div>
+
+          {/* Video Preview with Crop Overlay */}
+          <div className="relative bg-black rounded-lg overflow-hidden" style={{ maxHeight: '400px' }}>
+            <video
+              ref={videoRef}
+              src={`media://${selectedFiles[0]}`}
+              className="w-full h-full"
+              controls={false}
+              style={{ maxHeight: '400px', objectFit: 'contain' }}
+            />
+            {videoRef.current && mediaInfo.width && mediaInfo.height && (
+              <CropOverlay
+                videoWidth={mediaInfo.width}
+                videoHeight={mediaInfo.height}
+                displayWidth={videoRef.current.offsetWidth}
+                displayHeight={videoRef.current.offsetHeight}
+                cropRect={cropRect}
+                aspectRatio={aspectRatio}
+                onCropChange={setCropRect}
               />
+            )}
+          </div>
+
+          {/* Crop Info */}
+          <div className="bg-sidebar rounded-lg p-3">
+            <div className="text-text-muted text-sm">
+              <p>裁剪区域: {cropRect.width}x{cropRect.height}</p>
+              <p className="mt-1">位置: ({cropRect.x}, {cropRect.y})</p>
             </div>
           </div>
         </div>
@@ -350,6 +541,8 @@ export default function Edit() {
               ? '处理中...'
               : mode === 'trim'
               ? '开始裁剪'
+              : mode === 'crop'
+              ? '开始画面裁剪'
               : mode === 'batch'
               ? '开始分段'
               : '开始合并'}

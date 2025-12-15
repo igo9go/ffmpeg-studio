@@ -27,7 +27,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     frame: false,
-    titleBarStyle: 'hiddenInset',
+    // Don't use titleBarStyle to avoid duplicate controls - we use custom ones
     backgroundColor: '#1a1a2e',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -35,6 +35,9 @@ function createWindow() {
       contextIsolation: true,
     },
   })
+
+  // Set mainWindow reference in FFmpegWrapper for IPC communication
+  ffmpeg.setMainWindow(mainWindow)
 
   if (isDev) {
     mainWindow.loadURL('http://localhost:5173')
@@ -44,6 +47,7 @@ function createWindow() {
   }
 
   mainWindow.on('closed', () => {
+    ffmpeg.setMainWindow(null)
     mainWindow = null
   })
 }
@@ -54,9 +58,41 @@ app.whenReady().then(() => {
   protocol.registerFileProtocol('media', (request, callback) => {
     const url = request.url.replace('media://', '')
     try {
-      return callback(decodeURIComponent(url))
+      const decodedPath = decodeURIComponent(url)
+
+      // Normalize path to resolve any relative segments
+      const normalizedPath = path.normalize(decodedPath)
+
+      // Security checks
+      // 1. Prevent path traversal attacks
+      if (normalizedPath.includes('..')) {
+        console.error('Path traversal attempt detected:', normalizedPath)
+        return callback({ error: -6 }) // FILE_NOT_FOUND
+      }
+
+      // 2. Require absolute paths
+      if (!path.isAbsolute(normalizedPath)) {
+        console.error('Relative path not allowed:', normalizedPath)
+        return callback({ error: -6 })
+      }
+
+      // 3. Verify file exists and is accessible
+      if (!fs.existsSync(normalizedPath)) {
+        console.error('File not found:', normalizedPath)
+        return callback({ error: -6 })
+      }
+
+      // 4. Verify it's a file (not directory)
+      const stats = fs.statSync(normalizedPath)
+      if (!stats.isFile()) {
+        console.error('Path is not a file:', normalizedPath)
+        return callback({ error: -6 })
+      }
+
+      return callback(normalizedPath)
     } catch (error) {
       console.error('Failed to load media file:', error)
+      return callback({ error: -6 })
     }
   })
 
@@ -99,6 +135,31 @@ ipcMain.handle('dialog:saveFile', async (_, options) => {
 
 ipcMain.handle('ffmpeg:getInfo', async (_, filePath: string) => {
   return ffmpeg.getMediaInfo(filePath)
+})
+
+ipcMain.handle('ffmpeg:getKeyframes', async (_, options) => {
+  try {
+    const keyframes = await ffmpeg.getKeyframes(options)
+    return { success: true, keyframes }
+  } catch (error: any) {
+    return { success: false, error: error.message }
+  }
+})
+
+ipcMain.handle('ffmpeg:crop', async (event, options) => {
+  const taskId = Date.now().toString()
+
+  ffmpeg.crop(options, (progress) => {
+    mainWindow?.webContents.send('ffmpeg:progress', { taskId, progress })
+  }, taskId)
+  .then(() => {
+    mainWindow?.webContents.send('ffmpeg:complete', { taskId })
+  })
+  .catch((error) => {
+    mainWindow?.webContents.send('ffmpeg:error', { taskId, error: error.message })
+  })
+
+  return taskId
 })
 
 ipcMain.handle('ffmpeg:convert', async (event, options) => {
@@ -238,6 +299,54 @@ ipcMain.handle('ffmpeg:addImageWatermark', async (event, options) => {
   return taskId
 })
 
+ipcMain.handle('ffmpeg:extractSubtitle', async (event, options) => {
+  const taskId = Date.now().toString()
+
+  ffmpeg.extractSubtitle(options, (progress) => {
+    mainWindow?.webContents.send('ffmpeg:progress', { taskId, progress })
+  }, taskId)
+  .then(() => {
+    mainWindow?.webContents.send('ffmpeg:complete', { taskId })
+  })
+  .catch((error) => {
+    mainWindow?.webContents.send('ffmpeg:error', { taskId, error: error.message })
+  })
+
+  return taskId
+})
+
+ipcMain.handle('ffmpeg:embedSubtitle', async (event, options) => {
+  const taskId = Date.now().toString()
+
+  ffmpeg.embedSubtitle(options, (progress) => {
+    mainWindow?.webContents.send('ffmpeg:progress', { taskId, progress })
+  }, taskId)
+  .then(() => {
+    mainWindow?.webContents.send('ffmpeg:complete', { taskId })
+  })
+  .catch((error) => {
+    mainWindow?.webContents.send('ffmpeg:error', { taskId, error: error.message })
+  })
+
+  return taskId
+})
+
+ipcMain.handle('ffmpeg:burnSubtitle', async (event, options) => {
+  const taskId = Date.now().toString()
+
+  ffmpeg.burnSubtitle(options, (progress) => {
+    mainWindow?.webContents.send('ffmpeg:progress', { taskId, progress })
+  }, taskId)
+  .then(() => {
+    mainWindow?.webContents.send('ffmpeg:complete', { taskId })
+  })
+  .catch((error) => {
+    mainWindow?.webContents.send('ffmpeg:error', { taskId, error: error.message })
+  })
+
+  return taskId
+})
+
 ipcMain.handle('ffmpeg:cancel', async (_, taskId: string) => {
   ffmpeg.cancel(taskId)
 })
@@ -245,10 +354,23 @@ ipcMain.handle('ffmpeg:cancel', async (_, taskId: string) => {
 // Window controls
 ipcMain.on('window:minimize', () => mainWindow?.minimize())
 ipcMain.on('window:maximize', () => {
-  if (mainWindow?.isMaximized()) {
-    mainWindow.unmaximize()
+  const isMac = process.platform === 'darwin'
+  
+  if (isMac) {
+    // macOS: toggle fullscreen
+    mainWindow?.setFullScreen(!mainWindow.isFullScreen())
   } else {
-    mainWindow?.maximize()
+    // Windows/Linux: toggle maximize
+    if (mainWindow?.isMaximized()) {
+      mainWindow.unmaximize()
+    } else {
+      mainWindow?.maximize()
+    }
   }
 })
 ipcMain.on('window:close', () => mainWindow?.close())
+
+// Get platform information
+ipcMain.handle('system:getPlatform', () => {
+  return process.platform // 'darwin', 'win32', 'linux', etc.
+})

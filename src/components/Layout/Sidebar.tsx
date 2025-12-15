@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom'
-import { Video, Music, Scissors, Download, Stamp, Wrench, Settings } from 'lucide-react'
+import { Video, Music, Scissors, Download, Stamp, FileText, Wrench, Settings } from 'lucide-react'
 
 const navItems = [
   { path: '/', icon: Video, label: '视频转换' },
   { path: '/audio', icon: Music, label: '音频处理' },
   { path: '/edit', icon: Scissors, label: '视频剪辑' },
   { path: '/watermark', icon: Stamp, label: '添加水印' },
+  { path: '/subtitle', icon: FileText, label: '字幕处理' },
   { path: '/tools', icon: Wrench, label: '工具箱' },
   { path: '/stream', icon: Download, label: '流媒体' },
 ]
